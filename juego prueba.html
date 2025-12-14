@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Super Escape Shooter</title>
+<style>
+    body {
+        margin: 0;
+        background: #111;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        font-family: Arial, sans-serif;
+        color: white;
+    }
+    canvas {
+        background: #222;
+        display: block;
+        border: 2px solid #fff;
+    }
+</style>
+</head>
+<body>
+<canvas id="juego" width="500" height="700"></canvas>
+<script>
+const canvas = document.getElementById("juego");
+const ctx = canvas.getContext("2d");
+
+// Jugador
+const jugador = {
+    x: 225,
+    y: 600,
+    width: 50,
+    height: 50,
+    color: "lime",
+    speed: 6,
+    moverIzquierda: false,
+    moverDerecha: false,
+    bullets: []
+};
+
+// Enemigos
+let enemigos = [];
+let velocidadEnemigos = 2;
+
+// Obstáculos
+let obstaculos = [];
+let velocidadObstaculos = 2;
+
+// Power-ups
+let powerUps = [];
+
+// Sistema
+let puntuacion = 0;
+let nivel = 1;
+let gameOver = false;
+
+// Crear enemigos
+function crearEnemigo() {
+    const ancho = Math.random() * 60 + 30;
+    const x = Math.random() * (canvas.width - ancho);
+    enemigos.push({x: x, y: -50, width: ancho, height: 30, color: "red"});
+}
+
+// Crear obstáculos
+function crearObstaculo() {
+    const ancho = Math.random() * 100 + 20;
+    const x = Math.random() * (canvas.width - ancho);
+    obstaculos.push({x: x, y: -20, width: ancho, height: 20, color: "orange"});
+}
+
+// Crear power-ups
+function crearPowerUp() {
+    const tipo = Math.random() < 0.5 ? "speed" : "score";
+    const x = Math.random() * (canvas.width - 30);
+    powerUps.push({x: x, y: -30, width: 30, height: 30, color: tipo === "speed" ? "cyan" : "yellow", tipo: tipo});
+}
+
+// Dibujar jugador
+function dibujarJugador() {
+    ctx.fillStyle = jugador.color;
+    ctx.fillRect(jugador.x, jugador.y, jugador.width, jugador.height);
+    // Dibujar balas
+    jugador.bullets.forEach(b => {
+        ctx.fillStyle = "white";
+        ctx.fillRect(b.x, b.y, b.width, b.height);
+    });
+}
+
+// Dibujar enemigos, obstáculos y power-ups
+function dibujarEscenario() {
+    enemigos.forEach(e => {
+        ctx.fillStyle = e.color;
+        ctx.fillRect(e.x, e.y, e.width, e.height);
+    });
+    obstaculos.forEach(o => {
+        ctx.fillStyle = o.color;
+        ctx.fillRect(o.x, o.y, o.width, o.height);
+    });
+    powerUps.forEach(p => {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.width, p.height);
+    });
+}
+
+// Mover jugador
+function moverJugador() {
+    if(jugador.moverIzquierda && jugador.x > 0) jugador.x -= jugador.speed;
+    if(jugador.moverDerecha && jugador.x + jugador.width < canvas.width) jugador.x += jugador.speed;
+}
+
+// Mover enemigos, obstáculos y power-ups
+function moverEscenario() {
+    enemigos.forEach(e => e.y += velocidadEnemigos);
+    enemigos = enemigos.filter(e => e.y < canvas.height);
+    obstaculos.forEach(o => o.y += velocidadObstaculos);
+    obstaculos = obstaculos.filter(o => o.y < canvas.height);
+    powerUps.forEach(p => p.y += 3);
+    powerUps = powerUps.filter(p => p.y < canvas.height);
+    // Mover balas
+    jugador.bullets.forEach(b => b.y -= 8);
+    jugador.bullets = jugador.bullets.filter(b => b.y > 0);
+}
+
+// Detección de colisiones
+function colisiones() {
+    // Jugador vs enemigos
+    enemigos.forEach(e => {
+        if(jugador.x < e.x + e.width &&
+           jugador.x + jugador.width > e.x &&
+           jugador.y < e.y + e.height &&
+           jugador.y + jugador.height > e.y) {
+            gameOver = true;
+        }
+    });
+    // Jugador vs obstáculos
+    obstaculos.forEach(o => {
+        if(jugador.x < o.x + o.width &&
+           jugador.x + jugador.width > o.x &&
+           jugador.y < o.y + o.height &&
+           jugador.y + jugador.height > o.y) {
+            gameOver = true;
+        }
+    });
+    // Jugador vs power-ups
+    powerUps.forEach((p, i) => {
+        if(jugador.x < p.x + p.width &&
+           jugador.x + jugador.width > p.x &&
+           jugador.y < p.y + p.height &&
+           jugador.y + jugador.height > p.y) {
+            if(p.tipo === "speed") jugador.speed += 2;
+            if(p.tipo === "score") puntuacion += 50;
+            powerUps.splice(i, 1);
+        }
+    });
+    // Balas vs enemigos
+    jugador.bullets.forEach((b, bi) => {
+        enemigos.forEach((e, ei) => {
+            if(b.x < e.x + e.width &&
+               b.x + b.width > e.x &&
+               b.y < e.y + e.height &&
+               b.y + b.height > e.y) {
+                enemigos.splice(ei, 1);
+                jugador.bullets.splice(bi, 1);
+                puntuacion += 10;
+            }
+        });
+    });
+}
+
+// Dibujar puntuación y nivel
+function dibujarInfo() {
+    ctx.fillStyle = "white";
+    ctx.font = "20px Arial";
+    ctx.fillText("Puntos: " + puntuacion, 10, 30);
+    ctx.fillText("Nivel: " + nivel, 400, 30);
+}
+
+// Actualizar juego
+function actualizar() {
+    if(gameOver) {
+        ctx.fillStyle = "white";
+        ctx.font = "40px Arial";
+        ctx.fillText("GAME OVER", 120, canvas.height/2);
+        return;
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    moverJugador();
+    moverEscenario();
+    colisiones();
+    dibujarJugador();
+    dibujarEscenario();
+    dibujarInfo();
+
+    puntuacion++;
+    if(puntuacion % 200 === 0) velocidadEnemigos += 0.5;
+    if(puntuacion % 500 === 0) nivel++;
+
+    requestAnimationFrame(actualizar);
+}
+
+// Controles
+window.addEventListener("keydown", e => {
+    if(e.key === "ArrowLeft") jugador.moverIzquierda = true;
+    if(e.key === "ArrowRight") jugador.moverDerecha = true;
+    if(e.key === " "){ // disparar
+        jugador.bullets.push({x: jugador.x + jugador.width/2 - 2, y: jugador.y, width: 4, height: 10});
+    }
+});
+
+window.addEventListener("keyup", e => {
+    if(e.key === "ArrowLeft") jugador.moverIzquierda = false;
+    if(e.key === "ArrowRight") jugador.moverDerecha = false;
+});
+
+// Generación de enemigos, obstáculos y power-ups
+setInterval(crearEnemigo, 1000);
+setInterval(crearObstaculo, 1500);
+setInterval(crearPowerUp, 8000);
+
+// Iniciar juego
+actualizar();
+</script>
+</body>
+</html>
